@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head></head>
+<body onload="hacer()">
+<script>
+  function hacer() {
+    var url = window.location.href;
+    if (url.indexOf('x?=') >= 0) {
+      var url = url.replace(/.*jucardus\.github\.io\/x\?=/g,'');
+      if (url.indexOf('http://') >= 0 || url.indexOf('https://') >= 0) {
+        url = '✶ ' + url.replace('?s=20','') + ' ✶';
+      }
+      var exear = 'https://x.com/intent/tweet?text=' + url;
+      window.location.replace(exear);
+    } else {
+      window.location.replace('https://x.com/compose/post');
+    }
+ }
+</script>
+</body>
+</html>
