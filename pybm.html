@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/png" href="../favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pinyin & Bopomofo Writer</title>
+    <style>
+      :root {
+          --bg: #121212;
+          --bg-elevated: #1e1e1e;
+          --bg-input: #181818;
+          --border: #333333;
+          --border-focus: #4CAF50;
+          --text: #e0e0e0;
+          --text-muted: #9e9e9e;
+          --accent: #4CAF50;
+          --accent-hover: #66bb6a;
+          --accent-text: #ffffff;
+      }
+
+      * {
+          box-sizing: border-box;
+      }
+
+      body {
+          font-family: Arial, sans-serif;
+          margin: 0;
+          padding: 10px;
+          background-color: var(--bg);
+          color: var(--text);
+      }
+
+      .editor-container {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          width: 100%;
+          max-width: 100%;
+      }
+
+      #preview {
+          border: 1px solid var(--border);
+          min-height: 200px;
+          padding: 10px;
+          overflow: auto;
+          resize: vertical;
+          height: 200px;
+          width: 100%;
+          box-sizing: border-box;
+          font-size: 18px;
+          line-height: 1.5;
+          background-color: var(--bg-elevated);
+          color: var(--text);
+      }
+
+      #preview p {
+          margin: 0 0 10px 0;
+      }
+
+      #preview p:last-child {
+          margin-bottom: 0;
+      }
+
+      #preview .bopo {
+          font-family: 'Microsoft JhengHei', 'PMingLiU', monospace;
+          font-size: 22px;
+      }
+
+      #html-input {
+          width: 100%;
+          min-height: 200px;
+          font-family: monospace;
+          padding: 10px;
+          border: 1px solid var(--border);
+          resize: vertical;
+          overflow: auto;
+          height: 200px;
+          box-sizing: border-box;
+          font-size: 16px;
+          background-color: var(--bg-input);
+          color: var(--text);
+      }
+
+      #html-input::placeholder {
+          color: var(--text-muted);
+      }
+
+      #preview:focus,
+      #html-input:focus {
+          outline: none;
+          border-color: var(--border-focus);
+      }
+
+      .button-container {
+          display: flex;
+          justify-content: center;
+          margin: 10px 0;
+          width: 100%;
+          gap: 10px;
+      }
+
+      button {
+          padding: 12px 24px;
+          background-color: var(--accent);
+          color: var(--accent-text);
+          border: none;
+          cursor: pointer;
+          font-size: 16px;
+          border-radius: 4px;
+          transition: background-color 0.15s ease;
+      }
+
+      button:hover {
+          background-color: var(--accent-hover);
+      }
+
+      button:active {
+          transform: translateY(1px);
+      }
+
+      .status {
+          margin-top: 10px;
+          color: var(--text-muted);
+          font-style: italic;
+          text-align: center;
+          width: 100%;
+          min-height: 1.2em;
+      }
+
+      h1 {
+          font-size: 1.5rem;
+          margin-bottom: 15px;
+          text-align: center;
+          color: var(--text);
+      }
+
+      h1 a {
+          color: inherit;
+          text-decoration: none;
+      }
+
+      @media (min-width: 768px) {
+          body {
+              padding: 20px;
+              max-width: 800px;
+              margin: 0 auto;
+          }
+      }
+    </style>
+</head>
+<body>
+    <h1><a href='https://jucardus.github.io' style="text-decoration:none; color:inherit;">Pinyin & Bopomofo Writer</a></h1>
+
+    <div class="editor-container">
+        <div>Preview (Pinyin + Bopomofo):</div>
+        <div id="preview"></div>
+
+        <div>Input Text:</div>
+        <textarea id="html-input" placeholder="Type pinyin with tone numbers here (e.g. ni3hao3, tian1qi1, lao3shi1)..."></textarea>
+
+        <div class="button-container">
+            <button id="copy-button">Copy Text</button>
+            <button id="clear-button">Clear</button>
+        </div>
+        <div id="status" class="status"></div>
+    </div>
+
+    <script>
+        const preview = document.getElementById('preview');
+        const htmlInput = document.getElementById('html-input');
+        const copyButton = document.getElementById('copy-button');
+        const clearButton = document.getElementById('clear-button');
+        const status = document.getElementById('status');
+
+        // --- Reglas de tonos para Pinyin ---
+        const pinyinTones = {
+            'a': ['ā', 'á', 'ǎ', 'à', 'a'],
+            'e': ['ē', 'é', 'ě', 'è', 'e'],
+            'i': ['ī', 'í', 'ǐ', 'ì', 'i'],
+            'o': ['ō', 'ó', 'ǒ', 'ò', 'o'],
+            'u': ['ū', 'ú', 'ǔ', 'ù', 'u'],
+            'v': ['ǖ', 'ǘ', 'ǚ', 'ǜ', 'ü'],
+            'A': ['Ā', 'Á', 'Ǎ', 'À', 'A'],
+            'E': ['Ē', 'É', 'Ě', 'È', 'E'],
+            'I': ['Ī', 'Í', 'Ǐ', 'Ì', 'I'],
+            'O': ['Ō', 'Ó', 'Ǒ', 'Ò', 'O'],
+            'U': ['Ū', 'Ú', 'Ǔ', 'Ù', 'U'],
+            'V': ['Ǖ', 'Ǘ', 'Ǚ', 'Ǜ', 'Ü']
+        };
+
+        // --- Tabla de equivalencias Pinyin (sin tono) -> Bopomofo (sin tono) ---
+        // Se usa 'v' para 'ü' según lo solicitado.
+        const pinyinToBopoMap = {
+            "a": "ㄚ", "ai": "ㄞ", "an": "ㄢ", "ang": "ㄤ", "ao": "ㄠ",
+            "ba": "ㄅㄚ", "bai": "ㄅㄞ", "ban": "ㄅㄢ", "bang": "ㄅㄤ", "bao": "ㄅㄠ",
+            "bei": "ㄅㄟ", "ben": "ㄅㄣ", "beng": "ㄅㄥ", "bi": "ㄅㄧ", "bian": "ㄅㄧㄢ",
+            "biao": "ㄅㄧㄠ", "bie": "ㄅㄧㄝ", "bin": "ㄅㄧㄣ", "bing": "ㄅㄧㄥ", "bo": "ㄅㄛ",
+            "bu": "ㄅㄨ",
+            "ca": "ㄘㄚ", "cai": "ㄘㄞ", "can": "ㄘㄢ", "cang": "ㄘㄤ", "cao": "ㄘㄠ",
+            "ce": "ㄘㄜ", "cen": "ㄘㄣ", "ceng": "ㄘㄥ", "cha": "ㄔㄚ", "chai": "ㄔㄞ",
+            "chan": "ㄔㄢ", "chang": "ㄔㄤ", "chao": "ㄔㄠ", "che": "ㄔㄜ", "chen": "ㄔㄣ",
+            "cheng": "ㄔㄥ", "chi": "ㄔ", "chong": "ㄔㄨㄥ", "chou": "ㄔㄡ", "chu": "ㄔㄨ",
+            "chua": "ㄔㄨㄚ", "chuai": "ㄔㄨㄞ", "chuan": "ㄔㄨㄢ", "chuang": "ㄔㄨㄤ", "chui": "ㄔㄨㄟ",
+            "chun": "ㄔㄨㄣ", "chuo": "ㄔㄨㄛ", "ci": "ㄘ", "cong": "ㄘㄨㄥ", "cou": "ㄘㄡ",
+            "cu": "ㄘㄨ", "cuan": "ㄘㄨㄢ", "cui": "ㄘㄨㄟ", "cun": "ㄘㄨㄣ", "cuo": "ㄘㄨㄛ",
+            "da": "ㄉㄚ", "dai": "ㄉㄞ", "dan": "ㄉㄢ", "dang": "ㄉㄤ", "dao": "ㄉㄠ",
+            "de": "ㄉㄜ", "dei": "ㄉㄟ", "den": "ㄉㄣ", "deng": "ㄉㄥ", "di": "ㄉㄧ",
+            "dia": "ㄉㄧㄚ", "dian": "ㄉㄧㄢ", "diao": "ㄉㄧㄠ", "die": "ㄉㄧㄝ", "ding": "ㄉㄧㄥ",
+            "diu": "ㄉㄧㄡ", "dong": "ㄉㄨㄥ", "dou": "ㄉㄡ", "du": "ㄉㄨ", "duan": "ㄉㄨㄢ",
+            "dui": "ㄉㄨㄟ", "dun": "ㄉㄨㄣ", "duo": "ㄉㄨㄛ",
+            "e": "ㄜ", "ei": "ㄟ", "en": "ㄣ", "eng": "ㄥ", "er": "ㄦ",
+            "fa": "ㄈㄚ", "fan": "ㄈㄢ", "fang": "ㄈㄤ", "fei": "ㄈㄟ", "fen": "ㄈㄣ",
+            "feng": "ㄈㄥ", "fo": "ㄈㄛ", "fou": "ㄈㄡ", "fu": "ㄈㄨ",
+            "ga": "ㄍㄚ", "gai": "ㄍㄞ", "gan": "ㄍㄢ", "gang": "ㄍㄤ", "gao": "ㄍㄠ",
+            "ge": "ㄍㄜ", "gei": "ㄍㄟ", "gen": "ㄍㄣ", "geng": "ㄍㄥ", "gong": "ㄍㄨㄥ",
+            "gou": "ㄍㄡ", "gu": "ㄍㄨ", "gua": "ㄍㄨㄚ", "guai": "ㄍㄨㄞ", "guan": "ㄍㄨㄢ",
+            "guang": "ㄍㄨㄤ", "gui": "ㄍㄨㄟ", "gun": "ㄍㄨㄣ", "guo": "ㄍㄨㄛ",
+            "ha": "ㄏㄚ", "hai": "ㄏㄞ", "han": "ㄏㄢ", "hang": "ㄏㄤ", "hao": "ㄏㄠ",
+            "he": "ㄏㄜ", "hei": "ㄏㄟ", "hen": "ㄏㄣ", "heng": "ㄏㄥ", "hong": "ㄏㄨㄥ",
+            "hou": "ㄏㄡ", "hu": "ㄏㄨ", "hua": "ㄏㄨㄚ", "huai": "ㄏㄨㄞ", "huan": "ㄏㄨㄢ",
+            "huang": "ㄏㄨㄤ", "hui": "ㄏㄨㄟ", "hun": "ㄏㄨㄣ", "huo": "ㄏㄨㄛ",
+            "ji": "ㄐㄧ", "jia": "ㄐㄧㄚ", "jian": "ㄐㄧㄢ", "jiang": "ㄐㄧㄤ", "jiao": "ㄐㄧㄠ",
+            "jie": "ㄐㄧㄝ", "jin": "ㄐㄧㄣ", "jing": "ㄐㄧㄥ", "jiong": "ㄐㄩㄥ", "jiu": "ㄐㄧㄡ",
+            "ju": "ㄐㄩ", "juan": "ㄐㄩㄢ", "jue": "ㄐㄩㄝ", "jun": "ㄐㄩㄣ",
+            "ka": "ㄎㄚ", "kai": "ㄎㄞ", "kan": "ㄎㄢ", "kang": "ㄎㄤ", "kao": "ㄎㄠ",
+            "ke": "ㄎㄜ", "kei": "ㄎㄟ", "ken": "ㄎㄣ", "keng": "ㄎㄥ", "kong": "ㄎㄨㄥ",
+            "kou": "ㄎㄡ", "ku": "ㄎㄨ", "kua": "ㄎㄨㄚ", "kuai": "ㄎㄨㄞ", "kuan": "ㄎㄨㄢ",
+            "kuang": "ㄎㄨㄤ", "kui": "ㄎㄨㄟ", "kun": "ㄎㄨㄣ", "kuo": "ㄎㄨㄛ",
+            "la": "ㄌㄚ", "lai": "ㄌㄞ", "lan": "ㄌㄢ", "lang": "ㄌㄤ", "lao": "ㄌㄠ",
+            "le": "ㄌㄜ", "lei": "ㄌㄟ", "leng": "ㄌㄥ", "li": "ㄌㄧ", "lia": "ㄌㄧㄚ",
+            "lian": "ㄌㄧㄢ", "liang": "ㄌㄧㄤ", "liao": "ㄌㄧㄠ", "lie": "ㄌㄧㄝ", "lin": "ㄌㄧㄣ",
+            "ling": "ㄌㄧㄥ", "liu": "ㄌㄧㄡ", "lo": "ㄌㄛ", "long": "ㄌㄨㄥ", "lou": "ㄌㄡ",
+            "lu": "ㄌㄨ", "luan": "ㄌㄨㄢ", "lun": "ㄌㄨㄣ", "luo": "ㄌㄨㄛ", "lv": "ㄌㄩ",
+            "lve": "ㄌㄩㄝ",
+            "ma": "ㄇㄚ", "mai": "ㄇㄞ", "man": "ㄇㄢ", "mang": "ㄇㄤ", "mao": "ㄇㄠ",
+            "me": "ㄇㄜ", "mei": "ㄇㄟ", "men": "ㄇㄣ", "meng": "ㄇㄥ", "mi": "ㄇㄧ",
+            "mian": "ㄇㄧㄢ", "miao": "ㄇㄧㄠ", "mie": "ㄇㄧㄝ", "min": "ㄇㄧㄣ", "ming": "ㄇㄧㄥ",
+            "miu": "ㄇㄧㄡ", "mo": "ㄇㄛ", "mou": "ㄇㄡ", "mu": "ㄇㄨ",
+            "na": "ㄋㄚ", "nai": "ㄋㄞ", "nan": "ㄋㄢ", "nang": "ㄋㄤ", "nao": "ㄋㄠ",
+            "ne": "ㄋㄜ", "nei": "ㄋㄟ", "nen": "ㄋㄣ", "neng": "ㄋㄥ", "ni": "ㄋㄧ",
+            "nian": "ㄋㄧㄢ", "niang": "ㄋㄧㄤ", "niao": "ㄋㄧㄠ", "nie": "ㄋㄧㄝ", "nin": "ㄋㄧㄣ",
+            "ning": "ㄋㄧㄥ", "niu": "ㄋㄧㄡ", "nong": "ㄋㄨㄥ", "nou": "ㄋㄡ", "nu": "ㄋㄨ",
+            "nuan": "ㄋㄨㄢ", "nuo": "ㄋㄨㄛ", "nv": "ㄋㄩ", "nve": "ㄋㄩㄝ",
+            "o": "ㄛ", "ou": "ㄡ",
+            "pa": "ㄆㄚ", "pai": "ㄆㄞ", "pan": "ㄆㄢ", "pang": "ㄆㄤ", "pao": "ㄆㄠ",
+            "pei": "ㄆㄟ", "pen": "ㄆㄣ", "peng": "ㄆㄥ", "pi": "ㄆㄧ", "pian": "ㄆㄧㄢ",
+            "piao": "ㄆㄧㄠ", "pie": "ㄆㄧㄝ", "pin": "ㄆㄧㄣ", "ping": "ㄆㄧㄥ", "po": "ㄆㄛ",
+            "pou": "ㄆㄡ", "pu": "ㄆㄨ",
+            "qi": "ㄑㄧ", "qia": "ㄑㄧㄚ", "qian": "ㄑㄧㄢ", "qiang": "ㄑㄧㄤ", "qiao": "ㄑㄧㄠ",
+            "qie": "ㄑㄧㄝ", "qin": "ㄑㄧㄣ", "qing": "ㄑㄧㄥ", "qiong": "ㄑㄩㄥ", "qiu": "ㄑㄧㄡ",
+            "qu": "ㄑㄩ", "quan": "ㄑㄩㄢ", "que": "ㄑㄩㄝ", "qun": "ㄑㄩㄣ",
+            "ran": "ㄖㄢ", "rang": "ㄖㄤ", "rao": "ㄖㄠ", "re": "ㄖㄜ", "ren": "ㄖㄣ",
+            "reng": "ㄖㄥ", "ri": "ㄖ", "rong": "ㄖㄨㄥ", "rou": "ㄖㄡ", "ru": "ㄖㄨ",
+            "rua": "ㄖㄨㄚ", "ruan": "ㄖㄨㄢ", "rui": "ㄖㄨㄟ", "run": "ㄖㄨㄣ", "ruo": "ㄖㄨㄛ",
+            "sa": "ㄙㄚ", "sai": "ㄙㄞ", "san": "ㄙㄢ", "sang": "ㄙㄤ", "sao": "ㄙㄠ",
+            "se": "ㄙㄜ", "sen": "ㄙㄣ", "seng": "ㄙㄥ", "sha": "ㄕㄚ", "shai": "ㄕㄞ",
+            "shan": "ㄕㄢ", "shang": "ㄕㄤ", "shao": "ㄕㄠ", "she": "ㄕㄜ", "shei": "ㄕㄟ",
+            "shen": "ㄕㄣ", "sheng": "ㄕㄥ", "shi": "ㄕ", "shou": "ㄕㄡ", "shu": "ㄕㄨ",
+            "shua": "ㄕㄨㄚ", "shuai": "ㄕㄨㄞ", "shuan": "ㄕㄨㄢ", "shuang": "ㄕㄨㄤ", "shui": "ㄕㄨㄟ",
+            "shun": "ㄕㄨㄣ", "shuo": "ㄕㄨㄛ", "si": "ㄙ", "song": "ㄙㄨㄥ", "sou": "ㄙㄡ",
+            "su": "ㄙㄨ", "suan": "ㄙㄨㄢ", "sui": "ㄙㄨㄟ", "sun": "ㄙㄨㄣ", "suo": "ㄙㄨㄛ",
+            "ta": "ㄊㄚ", "tai": "ㄊㄞ", "tan": "ㄊㄢ", "tang": "ㄊㄤ", "tao": "ㄊㄠ",
+            "te": "ㄊㄜ", "teng": "ㄊㄥ", "ti": "ㄊㄧ", "tian": "ㄊㄧㄢ", "tiao": "ㄊㄧㄠ",
+            "tie": "ㄊㄧㄝ", "ting": "ㄊㄧㄥ", "tong": "ㄊㄨㄥ", "tou": "ㄊㄡ", "tu": "ㄊㄨ",
+            "tuan": "ㄊㄨㄢ", "tui": "ㄊㄨㄟ", "tun": "ㄊㄨㄣ", "tuo": "ㄊㄨㄛ",
+            "wa": "ㄨㄚ", "wai": "ㄨㄞ", "wan": "ㄨㄢ", "wang": "ㄨㄤ", "wei": "ㄨㄟ",
+            "wen": "ㄨㄣ", "weng": "ㄨㄥ", "wo": "ㄨㄛ", "wu": "ㄨ",
+            "xi": "ㄒㄧ", "xia": "ㄒㄧㄚ", "xian": "ㄒㄧㄢ", "xiang": "ㄒㄧㄤ", "xiao": "ㄒㄧㄠ",
+            "xie": "ㄒㄧㄝ", "xin": "ㄒㄧㄣ", "xing": "ㄒㄧㄥ", "xiong": "ㄒㄩㄥ", "xiu": "ㄒㄧㄡ",
+            "xu": "ㄒㄩ", "xuan": "ㄒㄩㄢ", "xue": "ㄒㄩㄝ", "xun": "ㄒㄩㄣ",
+            "ya": "ㄧㄚ", "yan": "ㄧㄢ", "yang": "ㄧㄤ", "yao": "ㄧㄠ", "ye": "ㄧㄝ",
+            "yi": "ㄧ", "yin": "ㄧㄣ", "ying": "ㄧㄥ", "yong": "ㄩㄥ", "you": "ㄧㄡ",
+            "yu": "ㄩ", "yuan": "ㄩㄢ", "yue": "ㄩㄝ", "yun": "ㄩㄣ",
+            "za": "ㄗㄚ", "zai": "ㄗㄞ", "zan": "ㄗㄢ", "zang": "ㄗㄤ", "zao": "ㄗㄠ",
+            "ze": "ㄗㄜ", "zei": "ㄗㄟ", "zen": "ㄗㄣ", "zeng": "ㄗㄥ", "zha": "ㄓㄚ",
+            "zhai": "ㄓㄞ", "zhan": "ㄓㄢ", "zhang": "ㄓㄤ", "zhao": "ㄓㄠ", "zhe": "ㄓㄜ",
+            "zhei": "ㄓㄟ", "zhen": "ㄓㄣ", "zheng": "ㄓㄥ", "zhi": "ㄓ", "zhong": "ㄓㄨㄥ",
+            "zhou": "ㄓㄡ", "zhu": "ㄓㄨ", "zhua": "ㄓㄨㄚ", "zhuai": "ㄓㄨㄞ", "zhuan": "ㄓㄨㄢ",
+            "zhuang": "ㄓㄨㄤ", "zhui": "ㄓㄨㄟ", "zhun": "ㄓㄨㄣ", "zhuo": "ㄓㄨㄛ", "zi": "ㄗ",
+            "zong": "ㄗㄨㄥ", "zou": "ㄗㄡ", "zu": "ㄗㄨ", "zuan": "ㄗㄨㄢ", "zui": "ㄗㄨㄟ",
+            "zun": "ㄗㄨㄣ", "zuo": "ㄗㄨㄛ"
+        };
+
+        const sortedPinyinKeys = Object.keys(pinyinToBopoMap).sort((a, b) => b.length - a.length);
+
+        // Marcas de tono para Bopomofo: índice 0 = 1er tono (sin marca), 1 = 2º, 2 = 3º, 3 = 4º
+        const bopoToneMarks = ["", "ˊ", "ˇ", "ˋ"];
+
+        // --- Lógica de conversión ---
+
+        function convertSyllableToBopo(syllable) {
+            const lowerSyl = syllable.toLowerCase();
+            if (pinyinToBopoMap[lowerSyl]) {
+                return pinyinToBopoMap[lowerSyl];
+            }
+            for (const key of sortedPinyinKeys) {
+                if (lowerSyl.startsWith(key)) {
+                    const bopoPart = pinyinToBopoMap[key];
+                    const rest = lowerSyl.slice(key.length);
+                    const restBopo = convertSyllableToBopo(rest);
+                    if (restBopo !== rest) {
+                        return bopoPart + restBopo;
+                    }
+                }
+            }
+            return syllable;
+        }
+
+        function addToneToBopo(bopoSyl, tone) {
+            if (tone === 5) {
+                return bopoSyl + "˙";          // tono neutro: punto al final
+            }
+            if (tone >= 1 && tone <= 4) {
+                return bopoSyl + bopoToneMarks[tone - 1];
+            }
+            return bopoSyl;
+        }
+
+        // Procesa el texto y devuelve { pinyin, bopo }
+        function processText(text) {
+            const tokenRegex = /([a-zA-ZvV]+)([1-5]?)/g;
+
+            const pinyinOutput = text.replace(tokenRegex, (fullMatch, letters, toneStr) => {
+                if (!toneStr) return letters;
+                const tone = parseInt(toneStr);
+                let pinyinSyl = letters.replace(/v/g, 'v').replace(/V/g, 'V');
+                const vowelOrder = ['a', 'e', 'o', 'i', 'u', 'v', 'A', 'E', 'O', 'I', 'U', 'V'];
+                let vowelToMark = '';
+                for (const v of vowelOrder) {
+                    if (pinyinSyl.includes(v)) {
+                        vowelToMark = v;
+                        break;
+                    }
+                }
+                if (vowelToMark && pinyinTones[vowelToMark]) {
+                    const marked = pinyinTones[vowelToMark][tone - 1];
+                    pinyinSyl = pinyinSyl.replace(vowelToMark, marked);
+                }
+                return pinyinSyl;
+            });
+
+            const bopoOutput = text.replace(tokenRegex, (fullMatch, letters, toneStr) => {
+                if (!toneStr) return letters;
+                const tone = parseInt(toneStr);
+                const bopoSyl = convertSyllableToBopo(letters);
+                return addToneToBopo(bopoSyl, tone);
+            });
+
+            return { pinyin: pinyinOutput, bopo: bopoOutput };
+        }
+
+        // --- Actualización de la vista previa ---
+        function updatePreview() {
+            const results = processText(htmlInput.value);
+            // Limpiar el preview
+            preview.innerHTML = '';
+            // Primer párrafo: pinyin
+            const pPinyin = document.createElement('p');
+            pPinyin.textContent = results.pinyin;
+            preview.appendChild(pPinyin);
+            // Segundo párrafo: bopomofo
+            const pBopo = document.createElement('p');
+            pBopo.className = 'bopo';
+            pBopo.textContent = results.bopo;
+            preview.appendChild(pBopo);
+        }
+
+        // --- Event listeners ---
+        htmlInput.addEventListener('input', updatePreview);
+
+        copyButton.addEventListener('click', function() {
+            // Copia el contenido de la primera textarea (preview), con párrafos separados por salto de línea
+            const pinyinText = preview.querySelectorAll('p')[0]?.textContent || '';
+            const bopoText = preview.querySelectorAll('p')[1]?.textContent || '';
+            const textToCopy = pinyinText + '\n\n' + bopoText;
+
+            navigator.clipboard.writeText(textToCopy).then(function() {
+                status.textContent = 'Text copied to clipboard!';
+                setTimeout(() => { status.textContent = ''; }, 2000);
+            }).catch(function(err) {
+                status.textContent = 'Failed to copy: ' + err;
+            });
+        });
+
+        clearButton.addEventListener('click', function() {
+            htmlInput.value = '';
+            preview.innerHTML = '';
+            status.textContent = 'Cleared!';
+            setTimeout(() => { status.textContent = ''; }, 1000);
+        });
+
+        // Inicializar
+        updatePreview();
+    </script>
+</body>
+</html>
