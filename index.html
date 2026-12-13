@@ -1,57 +1,50 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-44Y9CNCHR8"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
+
       gtag('config', 'G-44Y9CNCHR8');
     </script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta content='Abreviaturas de los diccionarios, Acerca del sitio, Apotegmas, Citas y proverbios, Desgloses, Diccionario chino-español, Diccionario español, Diccionario francés-español, Diccionario inglés-español, Diccionario multilingüe, Enlaces varios, Entradas pendientes, Escritos varios, Etiquetas, Frases chinas desglosadas, Frases latinas desglosadas, Frases multilingües, Glosarios, Índice general, Mis sitios web, Radicales chinos, Reflexiones, Sinónimos españoles, Sinónimos ingleses, Tareas pendientes, Vocabulario francés-español, Vocabulario inglés-español' name='keywords'/>
-    <meta content='Portal de diccionarios multilingües: chino, inglés y francés. Glosarios especializados, frases célebres desglosadas y recursos para traductores.' name='description'/>
+    <meta content='fotografías, fotos, álbum de fotografías, carrusel de fotos, todas mis fotografías, pictures, photographs, jucardus punto com' name='keywords'/>
+    <meta content='Explora el álbum de fotografías de Jucardus: viajes, paisajes, ciudades, playas y montañas. Galería completa en alta calidad.' name='description'/>
     <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://jucardus.github.io/">
     <link rel="icon" href="favicon.ico" type="image/x-icon">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta content='Jucardus ©' name='author'/>
-    <title>Jucardus.com - Diccionarios Multilingües | Chino, Inglés, Francés | Frases y Glosarios</title>
+
+    <!-- Etiquetas Open Graph para vistas previas en redes sociales -->
+    <meta property="og:title" content="Fotografías de viajes y paisajes | Jucardus.com">
+    <meta property="og:description" content="Explora el álbum de fotografías de Jucardus: viajes, paisajes, ciudades, playas y montañas.">
+    <meta property="og:image" content="https://jucardus.github.io/og-album.jpg">
+    <meta property="og:url" content="https://jucardus.github.io/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Jucardus">
+
+    <title>Fotografías de paisajes y viajes | Jucardus.com</title>
     <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "CollectionPage",
-        "name": "Portal de diccionarios multilingües",
-        "description": "Portal de diccionarios multilingües: chino, inglés y francés. Glosarios especializados, frases célebres desglosadas y recursos para traductores.",
-        "url": "https://jucardus.com/",
-        "keywords": "Abreviaturas de los diccionarios, Acerca del sitio, Apotegmas, Citas y proverbios, Desgloses, Diccionario chino-español, Diccionario español, Diccionario francés-español, Diccionario inglés-español, Diccionario multilingüe, Enlaces varios, Entradas pendientes, Escritos varios, Etiquetas, Frases chinas desglosadas, Frases latinas desglosadas, Frases multilingües, Glosarios, Índice general, Mis sitios web, Radicales chinos, Reflexiones, Sinónimos españoles, Sinónimos ingleses, Tareas pendientes, Vocabulario francés-español, Vocabulario inglés-español",
-        "mainEntity": {
-          "@type": "ItemList",
-          "name": "Recursos del portal",
-          "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Álbum de fotografías" },
-            { "@type": "ListItem", "position": 1, "name": "Diccionario chino-español" },
-            { "@type": "ListItem", "position": 2, "name": "Diccionario inglés-español" },
-            { "@type": "ListItem", "position": 3, "name": "Diccionario francés-español" },
-            { "@type": "ListItem", "position": 3, "name": "Apotegmas" },
-            { "@type": "ListItem", "position": 3, "name": "Citas y proverbios" },
-            { "@type": "ListItem", "position": 3, "name": "Escritos varios" },
-            { "@type": "ListItem", "position": 3, "name": "Reflexiones" },
-            { "@type": "ListItem", "position": 3, "name": "Frases chinas desglosadas" },
-            { "@type": "ListItem", "position": 3, "name": "Frases latinas desglosadas" },
-            { "@type": "ListItem", "position": 3, "name": "Frases multilingües" },
-            { "@type": "ListItem", "position": 3, "name": "Glosarios" },
-            { "@type": "ListItem", "position": 3, "name": "Radicales chinos" },
-            { "@type": "ListItem", "position": 3, "name": "Vocabulario francés" },
-            { "@type": "ListItem", "position": 3, "name": "Vocabulario inglés" }
-            // ... aquí podrías añadir el resto de elementos si lo deseas
-          ]
-        }
+    {
+      "@context": "https://schema.org",
+      "@type": "ImageGallery",
+      "name": "Álbum de fotografías de Jucardus",
+      "description": "Explora imágenes de viajes, paisajes, lugares, ciudades, playas, montañas, puentes y más.",
+      "url": "https://jucardus.com/",
+      "author": {
+        "@type": "Person",
+        "name": "Jucardus"
       }
+    }
     </script>
     <style>
         html, body {
-            background-color: #3a3a3a;
+            background-color: #345;
             margin: 0;
             padding: 0;
             height: 100%;
@@ -65,29 +58,6 @@
     </style>
 </head>
 <body>
-
-  <iframe id="mainFrame"></iframe>
-  <script>
-    (function() {
-      var BASE_URL = "https://script.google.com/macros/s/AKfycbxnfhDjx5qBBu2qcoYbv9iDs5vtpaT6xwaSgZ6w6qishul7sE0jYZ8t72cEVuKhRHBi/exec";
-      var iframe = document.getElementById('mainFrame');
-
-      // 1) Leer ?q= de la URL
-      var params = new URLSearchParams(window.location.search);
-      var q = params.get('q');
-
-      // 2) Cargar el iframe
-      if (q) {
-        iframe.src = BASE_URL + "?q=" + encodeURIComponent(q);
-
-        // 3) Limpiar la URL a la raíz (sin ?q=)
-        try {
-          window.history.replaceState({}, document.title, '/');
-        } catch (e) {}
-      } else {
-        iframe.src = BASE_URL;
-      }
-    })();
-  </script>
+    <iframe title="Álbum de fotografías de Jucardus" src="https://script.google.com/macros/s/AKfycbw5bXPsX_arkU8ysvlMYUSF87DFFyQKY3JtjGGmbmwa9Gc7rbkQn2YD2wsjAisUtWfJAw/exec"></iframe>
 </body>
 </html>
