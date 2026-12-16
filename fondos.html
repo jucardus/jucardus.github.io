@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Generador de fondos en degradé aleatorio</title>
+<title>Generador de fondos en degradé aleatorio (3 colores)</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -76,11 +76,24 @@ const rand = (min, max) => rng() * (max - min) + min;
 const randInt = (min, max) => Math.floor(rng() * (max - min + 1)) + min;
 const pick = arr => arr[randInt(0, arr.length - 1)];
 
-function randomColor() {
-  const h = randInt(0, 359);
-  const s = randInt(55, 90);
-  const l = randInt(25, 75);
-  return `hsl(${h}, ${s}%, ${l}%)`;
+// Genera tres colores HSL en armonía: mismo tono base con offsets
+function harmoniousTriple() {
+  const baseH = randInt(0, 359);
+  const schemes = [
+    [0, 120, 240],   // triádica
+    [0, 30, 60],     // análoga
+    [0, 150, 210],   // complementaria dividida
+    [0, 60, 180],    // otra variante
+  ];
+  const offsets = pick(schemes);
+
+  // Saturación y luminosidad con variación por color para dar contraste
+  return offsets.map((off, i) => {
+    const h = (baseH + off) % 360;
+    const s = randInt(55, 90);
+    const l = randInt(30, 70) + (i === 1 ? randInt(-10, 10) : 0);
+    return `hsl(${h}, ${s}%, ${Math.max(20, Math.min(80, l))}%)`;
+  });
 }
 
 const linearDirs = [
@@ -100,7 +113,6 @@ const radialVariants = [
   { cx: 1.0, cy: 1.0, r: 1.2 },
 ];
 
-// Identificamos si la variante es "centro" para aplicar la capa extra
 const isCenterRadial = v => v.cx === 0.5 && v.cy === 0.5;
 
 let currentSVG = '';
@@ -108,9 +120,7 @@ let currentSVG = '';
 function generateWallpaper(seed) {
   rng = mulberry32(seed);
 
-  const c1 = randomColor();
-  let c2 = randomColor();
-  while (c2 === c1) c2 = randomColor();
+  const colors = harmoniousTriple(); // tres colores en armonía
 
   const isRadial = rng() < 0.5;
 
@@ -122,31 +132,30 @@ function generateWallpaper(seed) {
     const cy = v.cy * H;
     const r = v.r * Math.max(W, H);
     svg += `<defs><radialGradient id="bg" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="${c1}"/>
-      <stop offset="100%" stop-color="${c2}"/>
+      <stop offset="0%" stop-color="${colors[0]}"/>
+      <stop offset="50%" stop-color="${colors[1]}"/>
+      <stop offset="100%" stop-color="${colors[2]}"/>
     </radialGradient></defs>`;
     svg += `<rect width="${W}" height="${H}" fill="url(#bg)"/>`;
 
-    // Capa extra solo si el radial es desde el centro:
-    // un degradé lineal aleatorio de baja opacidad para romper la simetría de las esquinas
     if (isCenterRadial(v)) {
       const d = pick(linearDirs);
-      const c3 = randomColor();
-      let c4 = randomColor();
-      while (c4 === c3) c4 = randomColor();
+      const overlayColors = harmoniousTriple();
       const opacity = rand(0.25, 0.45);
 
       svg += `<defs><linearGradient id="overlay" x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="${c3}"/>
-        <stop offset="100%" stop-color="${c4}"/>
+        <stop offset="0%" stop-color="${overlayColors[0]}"/>
+        <stop offset="50%" stop-color="${overlayColors[1]}"/>
+        <stop offset="100%" stop-color="${overlayColors[2]}"/>
       </linearGradient></defs>`;
       svg += `<rect width="${W}" height="${H}" fill="url(#overlay)" opacity="${opacity}"/>`;
     }
   } else {
     const d = pick(linearDirs);
     svg += `<defs><linearGradient id="bg" x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="${c1}"/>
-      <stop offset="100%" stop-color="${c2}"/>
+      <stop offset="0%" stop-color="${colors[0]}"/>
+      <stop offset="50%" stop-color="${colors[1]}"/>
+      <stop offset="100%" stop-color="${colors[2]}"/>
     </linearGradient></defs>`;
     svg += `<rect width="${W}" height="${H}" fill="url(#bg)"/>`;
   }
