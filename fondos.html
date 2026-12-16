@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Generador de fondos aleatorios con semilla</title>
+<title>Generador de fondos en degradé aleatorio</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -56,7 +56,6 @@
   </div>
   <button id="applySeed" class="secondary">Usar semilla</button>
   <button id="regenerate">Nueva aleatoria</button>
-  <button id="toggleGradient" class="secondary">Degradé: desactivado</button>
   <button id="download" class="download">Descargar PNG</button>
 </div>
 
@@ -77,51 +76,20 @@ const rand = (min, max) => rng() * (max - min) + min;
 const randInt = (min, max) => Math.floor(rng() * (max - min + 1)) + min;
 const pick = arr => arr[randInt(0, arr.length - 1)];
 
-const palettes = [
-  ['#0f172a', '#1e293b', '#38bdf8', '#f472b6'],
-  ['#1a1a2e', '#16213e', '#e94560', '#f5f5f5'],
-  ['#fef3c7', '#fbbf24', '#f97316', '#7c2d12'],
-  ['#ecfdf5', '#34d399', '#059669', '#064e3b'],
-  ['#2d1b3d', '#6b21a8', '#f0abfc', '#fde68a'],
-  ['#0c0a09', '#292524', '#f59e0b', '#ef4444'],
-  ['#fdf2f8', '#f9a8d4', '#db2777', '#831843'],
-  ['#0b1120', '#1e3a5f', '#60a5fa', '#a5f3fc'],
-  ['#f5f5f4', '#a8a29e', '#57534e', '#1c1917'],
-  ['#1c1917', '#44403c', '#ca8a04', '#fde047'],
-  ['#052e16', '#166534', '#4ade80', '#bbf7d0'],
-  ['#3b0764', '#7e22ce', '#c084fc', '#f5d0fe'],
-  ['#431407', '#9a3412', '#fb923c', '#fed7aa'],
-  ['#042f2e', '#115e59', '#2dd4bf', '#99f6e4'],
-  ['#1e1b4b', '#3730a3', '#818cf8', '#e0e7ff'],
-];
-
-const patterns = {
-  circle: (color, cx, cy, r) =>
-    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" opacity="${rand(0.3, 0.9)}"/>`,
-  rect: (color, x, y, w, h, rot) =>
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${color}" opacity="${rand(0.3, 0.9)}" transform="rotate(${rot} ${x + w/2} ${y + h/2})"/>`,
-  triangle: (color, cx, cy, size, rot) => {
-    const pts = `${cx},${cy - size} ${cx - size},${cy + size} ${cx + size},${cy + size}`;
-    return `<polygon points="${pts}" fill="${color}" opacity="${rand(0.3, 0.9)}" transform="rotate(${rot} ${cx} ${cy})"/>`;
-  },
-  line: (color, x1, y1, x2, y2, width) =>
-    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}" opacity="${rand(0.3, 0.9)}"/>`,
-  wave: (color, y, amp, freq) => {
-    let d = `M 0 ${y}`;
-    for (let x = 0; x <= W; x += 20) d += ` L ${x} ${y + Math.sin(x / freq) * amp}`;
-    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${rand(2, 12)}" opacity="${rand(0.3, 0.8)}"/>`;
-  },
-};
+function randomColor() {
+  const h = randInt(0, 359);
+  const s = randInt(55, 90);
+  const l = randInt(25, 75);
+  return `hsl(${h}, ${s}%, ${l}%)`;
+}
 
 const linearDirs = [
-  { x1: 0, y1: 0, x2: W, y2: 0 },
-  { x1: W, y1: 0, x2: 0, y2: 0 },
   { x1: 0, y1: 0, x2: 0, y2: H },
   { x1: 0, y1: H, x2: 0, y2: 0 },
   { x1: 0, y1: 0, x2: W, y2: H },
   { x1: W, y1: H, x2: 0, y2: 0 },
-  { x1: 0, y1: H, x2: W, y2: 0 },
   { x1: W, y1: 0, x2: 0, y2: H },
+  { x1: 0, y1: H, x2: W, y2: 0 },
 ];
 
 const radialVariants = [
@@ -130,93 +98,57 @@ const radialVariants = [
   { cx: 1.0, cy: 0.0, r: 1.2 },
   { cx: 0.0, cy: 1.0, r: 1.2 },
   { cx: 1.0, cy: 1.0, r: 1.2 },
-  { cx: 0.5, cy: 0.0, r: 0.9 },
-  { cx: 0.5, cy: 1.0, r: 0.9 },
-  { cx: 0.0, cy: 0.5, r: 0.9 },
-  { cx: 1.0, cy: 0.5, r: 0.9 },
-  { cx: rand(0.2, 0.8), cy: rand(0.2, 0.8), r: rand(0.6, 1.0) }, // punto aleatorio
 ];
 
+// Identificamos si la variante es "centro" para aplicar la capa extra
+const isCenterRadial = v => v.cx === 0.5 && v.cy === 0.5;
+
 let currentSVG = '';
-let useGradient = false;
 
 function generateWallpaper(seed) {
   rng = mulberry32(seed);
 
-  const palette = pick(palettes);
-  const bg = pick(palette);
-  const colors = palette.filter(c => c !== bg);
+  const c1 = randomColor();
+  let c2 = randomColor();
+  while (c2 === c1) c2 = randomColor();
+
+  const isRadial = rng() < 0.5;
 
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
 
-  // --- Fondo ---
-  if (useGradient) {
-    // Número de capas de degradé: 2 o 3
-    const layerCount = randInt(2, 3);
+  if (isRadial) {
+    const v = pick(radialVariants);
+    const cx = v.cx * W;
+    const cy = v.cy * H;
+    const r = v.r * Math.max(W, H);
+    svg += `<defs><radialGradient id="bg" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="${c1}"/>
+      <stop offset="100%" stop-color="${c2}"/>
+    </radialGradient></defs>`;
+    svg += `<rect width="${W}" height="${H}" fill="url(#bg)"/>`;
 
-    // Capa base: fondo sólido (para que no quede transparente)
-    svg += `<rect width="${W}" height="${H}" fill="${bg}"/>`;
+    // Capa extra solo si el radial es desde el centro:
+    // un degradé lineal aleatorio de baja opacidad para romper la simetría de las esquinas
+    if (isCenterRadial(v)) {
+      const d = pick(linearDirs);
+      const c3 = randomColor();
+      let c4 = randomColor();
+      while (c4 === c3) c4 = randomColor();
+      const opacity = rand(0.25, 0.45);
 
-    for (let i = 0; i < layerCount; i++) {
-      const c1 = pick(palette);
-      let c2 = pick(palette);
-      while (c2 === c1) c2 = pick(palette);
-
-      const isRadial = rng() < 0.5;
-      const id = `bg${i}`;
-
-      if (isRadial) {
-        const v = pick(radialVariants);
-        // Si la variante tiene cx/cy/r fijos, se usan; si es la aleatoria, se recalcula
-        const cx = v.cx * W;
-        const cy = v.cy * H;
-        const r = v.r * Math.max(W, H);
-        svg += `<defs><radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="${c1}"/>
-          <stop offset="100%" stop-color="${c2}"/>
-        </radialGradient></defs>`;
-      } else {
-        const d = pick(linearDirs);
-        svg += `<defs><linearGradient id="${id}" x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="${c1}"/>
-          <stop offset="100%" stop-color="${c2}"/>
-        </linearGradient></defs>`;
-      }
-
-      // Opacidad de la capa: la primera más opaca, las siguientes más suaves
-      const opacity = i === 0 ? rand(0.6, 0.9) : rand(0.35, 0.7);
-      svg += `<rect width="${W}" height="${H}" fill="url(#${id})" opacity="${opacity}"/>`;
+      svg += `<defs><linearGradient id="overlay" x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="${c3}"/>
+        <stop offset="100%" stop-color="${c4}"/>
+      </linearGradient></defs>`;
+      svg += `<rect width="${W}" height="${H}" fill="url(#overlay)" opacity="${opacity}"/>`;
     }
   } else {
-    svg += `<rect width="${W}" height="${H}" fill="${bg}"/>`;
-  }
-
-  // --- Figuras en rejilla con jitter ---
-  const cols = 6, rows = 10;
-  const cellW = W / cols, cellH = H / rows;
-
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      if (rng() < 0.7) {
-        const cx = c * cellW + cellW / 2 + rand(-cellW * 0.3, cellW * 0.3);
-        const cy = r * cellH + cellH / 2 + rand(-cellH * 0.3, cellH * 0.3);
-        const type = pick(Object.keys(patterns));
-        const color = pick(colors);
-
-        switch (type) {
-          case 'circle':
-            svg += patterns.circle(color, cx, cy, rand(30, 120)); break;
-          case 'rect':
-            svg += patterns.rect(color, cx, cy, rand(50, 160), rand(50, 160), rand(0, 360)); break;
-          case 'triangle':
-            svg += patterns.triangle(color, cx, cy, rand(40, 100), rand(0, 360)); break;
-          case 'line':
-            svg += patterns.line(color, cx, cy, cx + rand(-200, 200), cy + rand(-200, 200), rand(2, 10)); break;
-          case 'wave':
-            svg += patterns.wave(color, cy, rand(20, 80), rand(40, 120)); break;
-        }
-      }
-    }
+    const d = pick(linearDirs);
+    svg += `<defs><linearGradient id="bg" x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="${c1}"/>
+      <stop offset="100%" stop-color="${c2}"/>
+    </linearGradient></defs>`;
+    svg += `<rect width="${W}" height="${H}" fill="url(#bg)"/>`;
   }
 
   svg += `</svg>`;
@@ -240,7 +172,7 @@ function downloadPNG() {
     canvas.toBlob(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `wallpaper-${seed}${useGradient ? '-grad' : ''}.png`;
+      a.download = `wallpaper-${seed}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -259,15 +191,6 @@ document.getElementById('regenerate').onclick = () => {
 
 document.getElementById('applySeed').onclick = () => {
   const seed = parseInt(document.getElementById('seedInput').value, 10) || 0;
-  generateWallpaper(seed);
-};
-
-document.getElementById('toggleGradient').onclick = () => {
-  useGradient = !useGradient;
-  const btn = document.getElementById('toggleGradient');
-  btn.textContent = `Degradé: ${useGradient ? 'activado' : 'desactivado'}`;
-  btn.classList.toggle('secondary', !useGradient);
-  const seed = parseInt(document.getElementById('seedInput').value, 10) || 1;
   generateWallpaper(seed);
 };
 
