@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Generador de fondos en degradé aleatorio (3 colores)</title>
+<title>Generador de fondos orgánicos con semilla (v5)</title>
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -15,27 +15,65 @@
     display: flex; flex-direction: column; align-items: center;
     padding: 12px; min-height: 100vh;
   }
-  #preview {
-    width: 100%; max-width: 270px; aspect-ratio: 9 / 16;
-    margin: 8px auto 16px; border-radius: 12px; overflow: hidden;
-    box-shadow: 0 4px 20px rgba(0,0,0,.5); background: #000;
+  #gallery {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    width: 100%;
+    max-width: 420px;
+    margin: 8px auto 16px;
+    background: #000;
+    border-radius: 0;
+    overflow: hidden;
   }
-  #preview svg { display: block; width: 100%; height: 100%; }
+  #gallery .tile {
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    cursor: pointer;
+    margin: 0;
+    padding: 0;
+  }
+  #gallery .tile svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
   .controls {
-    display: flex; flex-direction: column; gap: 10px;
-    width: 100%; max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 320px;
   }
-  .seed-row { display: flex; flex-direction: column; gap: 6px; }
-  .seed-label { font-size: 13px; color: #aaa; }
+  .seed-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .seed-label {
+    font-size: 13px;
+    color: #aaa;
+  }
   input[type="number"] {
-    padding: 12px; width: 100%; border-radius: 8px;
-    border: 1px solid #444; background: #222; color: #eee;
-    font-size: 16px; text-align: center;
+    padding: 12px;
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #444;
+    background: #222;
+    color: #eee;
+    font-size: 16px;
+    text-align: center;
   }
   button {
-    padding: 14px 16px; border-radius: 8px; border: none;
-    background: #38bdf8; color: #111; font-weight: 600;
-    font-size: 16px; cursor: pointer; width: 100%;
+    padding: 14px 16px;
+    border-radius: 8px;
+    border: none;
+    background: #38bdf8;
+    color: #111;
+    font-weight: 600;
+    font-size: 16px;
+    cursor: pointer;
+    width: 100%;
   }
   button:hover { background: #0ea5e9; }
   button:active { transform: scale(0.98); }
@@ -47,7 +85,7 @@
 </head>
 <body>
 
-<div id="preview"></div>
+<div id="gallery"></div>
 
 <div class="controls">
   <div class="seed-row">
@@ -60,7 +98,7 @@
 </div>
 
 <script>
-const W = 1080, H = 1920;
+const W = 1080, H = 1080;
 
 function mulberry32(seed) {
   return function() {
@@ -76,99 +114,120 @@ const rand = (min, max) => rng() * (max - min) + min;
 const randInt = (min, max) => Math.floor(rng() * (max - min + 1)) + min;
 const pick = arr => arr[randInt(0, arr.length - 1)];
 
-// Genera tres colores HSL en armonía: mismo tono base con offsets
-function harmoniousTriple() {
+function harmoniousColors(count) {
   const baseH = randInt(0, 359);
   const schemes = [
-    [0, 120, 240],   // triádica
-    [0, 30, 60],     // análoga
-    [0, 150, 210],   // complementaria dividida
-    [0, 60, 180],    // otra variante
+    [0, 120, 240, 60],
+    [0, 30, 60, 330],
+    [0, 150, 210, 90],
+    [0, 45, 180, 270],
   ];
   const offsets = pick(schemes);
+  const sat = randInt(55, 88);
+  const lumPatterns = [
+    [28, 45, 62, 50],
+    [35, 55, 70, 42],
+    [22, 40, 58, 68],
+  ];
+  const lum = pick(lumPatterns);
 
-  // Saturación y luminosidad con variación por color para dar contraste
-  return offsets.map((off, i) => {
-    const h = (baseH + off) % 360;
-    const s = randInt(55, 90);
-    const l = randInt(30, 70) + (i === 1 ? randInt(-10, 10) : 0);
-    return `hsl(${h}, ${s}%, ${Math.max(20, Math.min(80, l))}%)`;
-  });
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const h = (baseH + offsets[i % offsets.length]) % 360;
+    const s = Math.max(45, Math.min(92, sat + randInt(-8, 8)));
+    const l = Math.max(20, Math.min(78, lum[i % lum.length] + randInt(-4, 4)));
+    out.push({ h, s, l, css: `hsl(${h}, ${s}%, ${l}%)` });
+  }
+  return out;
 }
 
-const linearDirs = [
-  { x1: 0, y1: 0, x2: 0, y2: H },
-  { x1: 0, y1: H, x2: 0, y2: 0 },
-  { x1: 0, y1: 0, x2: W, y2: H },
-  { x1: W, y1: H, x2: 0, y2: 0 },
-  { x1: W, y1: 0, x2: 0, y2: H },
-  { x1: 0, y1: H, x2: W, y2: 0 },
-];
-
-const radialVariants = [
-  { cx: 0.5, cy: 0.5, r: 0.8 },
-  { cx: 0.0, cy: 0.0, r: 1.2 },
-  { cx: 1.0, cy: 0.0, r: 1.2 },
-  { cx: 0.0, cy: 1.0, r: 1.2 },
-  { cx: 1.0, cy: 1.0, r: 1.2 },
-];
-
-const isCenterRadial = v => v.cx === 0.5 && v.cy === 0.5;
-
 let currentSVG = '';
+let currentSeed = 1;
 
-function generateWallpaper(seed) {
-  rng = mulberry32(seed);
+function generateSingleSVG(seed) {
+  const localRng = mulberry32(seed);
+  const lrand = (min, max) => localRng() * (max - min) + min;
+  const lrandInt = (min, max) => Math.floor(localRng() * (max - min + 1)) + min;
 
-  const colors = harmoniousTriple(); // tres colores en armonía
+  const prevRng = rng;
+  rng = localRng;
 
-  const isRadial = rng() < 0.5;
+  const colorCount = rng() < 0.5 ? 3 : 4;
+  const colors = harmoniousColors(colorCount);
+  const baseColor = colors[randInt(0, colors.length - 1)];
+
+  rng = prevRng;
 
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
 
-  if (isRadial) {
-    const v = pick(radialVariants);
-    const cx = v.cx * W;
-    const cy = v.cy * H;
-    const r = v.r * Math.max(W, H);
-    svg += `<defs><radialGradient id="bg" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="${colors[0]}"/>
-      <stop offset="50%" stop-color="${colors[1]}"/>
-      <stop offset="100%" stop-color="${colors[2]}"/>
+  const grainId = `grain${seed}`;
+  svg += `<defs>
+    <filter id="${grainId}" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix type="saturate" values="0" in="noise" result="gray"/>
+      <feComponentTransfer in="gray" result="soft">
+        <feFuncA type="linear" slope="0.18" intercept="0"/>
+      </feComponentTransfer>
+    </filter>
+  </defs>`;
+
+  svg += `<rect width="${W}" height="${H}" fill="${baseColor.css}"/>`;
+
+  const focusCount = colors.length;
+  const zones = [
+    [0, 0], [1, 0], [0, 1], [1, 1],
+    [0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5],
+    [0.5, 0.5]
+  ];
+  const shuffledZones = zones.slice().sort(() => localRng() - 0.5);
+
+  for (let i = 0; i < focusCount; i++) {
+    const c = colors[i];
+    const [zx, zy] = shuffledZones[i % shuffledZones.length];
+    const cx = (zx + lrand(-0.3, 0.3)) * W;
+    const cy = (zy + lrand(-0.3, 0.3)) * H;
+    const r = lrand(0.9, 1.45) * Math.max(W, H);
+    const id = `foco${seed}_${i}`;
+
+    svg += `<defs><radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="${c.css}" stop-opacity="${lrand(0.85, 1)}"/>
+      <stop offset="55%" stop-color="${c.css}" stop-opacity="${lrand(0.45, 0.7)}"/>
+      <stop offset="100%" stop-color="${c.css}" stop-opacity="0"/>
     </radialGradient></defs>`;
-    svg += `<rect width="${W}" height="${H}" fill="url(#bg)"/>`;
 
-    if (isCenterRadial(v)) {
-      const d = pick(linearDirs);
-      const overlayColors = harmoniousTriple();
-      const opacity = rand(0.25, 0.45);
-
-      svg += `<defs><linearGradient id="overlay" x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="${overlayColors[0]}"/>
-        <stop offset="50%" stop-color="${overlayColors[1]}"/>
-        <stop offset="100%" stop-color="${overlayColors[2]}"/>
-      </linearGradient></defs>`;
-      svg += `<rect width="${W}" height="${H}" fill="url(#overlay)" opacity="${opacity}"/>`;
-    }
-  } else {
-    const d = pick(linearDirs);
-    svg += `<defs><linearGradient id="bg" x1="${d.x1}" y1="${d.y1}" x2="${d.x2}" y2="${d.y2}" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="${colors[0]}"/>
-      <stop offset="50%" stop-color="${colors[1]}"/>
-      <stop offset="100%" stop-color="${colors[2]}"/>
-    </linearGradient></defs>`;
-    svg += `<rect width="${W}" height="${H}" fill="url(#bg)"/>`;
+    svg += `<rect width="${W}" height="${H}" fill="url(#${id})"/>`;
   }
 
+  svg += `<rect width="${W}" height="${H}" filter="url(#${grainId})" opacity="0.35"/>`;
   svg += `</svg>`;
-  currentSVG = svg;
-  document.getElementById('preview').innerHTML = svg;
   return svg;
+}
+
+function generateGallery(baseSeed) {
+  currentSeed = baseSeed;
+  const cols = 3, rows = 6;
+  const gallery = document.getElementById('gallery');
+  gallery.innerHTML = '';
+
+  for (let i = 0; i < cols * rows; i++) {
+    const tileSeed = (baseSeed * 31 + i * 9973 + 7) % 1000000;
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.innerHTML = generateSingleSVG(tileSeed);
+    tile.onclick = () => {
+      document.getElementById('seedInput').value = tileSeed;
+      currentSeed = tileSeed;
+      currentSVG = generateSingleSVG(tileSeed);
+    };
+    gallery.appendChild(tile);
+  }
+
+  const firstSeed = (baseSeed * 31 + 7) % 1000000;
+  currentSVG = generateSingleSVG(firstSeed);
 }
 
 function downloadPNG() {
   if (!currentSVG) return;
-  const seed = document.getElementById('seedInput').value;
   const svgBlob = new Blob([currentSVG], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(svgBlob);
   const img = new Image();
@@ -181,7 +240,7 @@ function downloadPNG() {
     canvas.toBlob(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `wallpaper-${seed}.png`;
+      a.download = `wallpaper-${currentSeed}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -195,18 +254,18 @@ function downloadPNG() {
 document.getElementById('regenerate').onclick = () => {
   const newSeed = Math.floor(Math.random() * 1000000);
   document.getElementById('seedInput').value = newSeed;
-  generateWallpaper(newSeed);
+  generateGallery(newSeed);
 };
 
 document.getElementById('applySeed').onclick = () => {
   const seed = parseInt(document.getElementById('seedInput').value, 10) || 0;
-  generateWallpaper(seed);
+  generateGallery(seed);
 };
 
 document.getElementById('download').onclick = downloadPNG;
 
 const initialSeed = parseInt(document.getElementById('seedInput').value, 10) || 1;
-generateWallpaper(initialSeed);
+generateGallery(initialSeed);
 </script>
 </body>
 </html>
