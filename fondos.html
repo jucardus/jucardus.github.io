@@ -23,13 +23,11 @@
     max-width: 420px;
     margin: 8px auto 16px;
     background: #000;
-    border-radius: 0;
     overflow: hidden;
   }
   #gallery .tile {
     aspect-ratio: 1 / 1;
     overflow: hidden;
-    cursor: pointer;
     margin: 0;
     padding: 0;
   }
@@ -98,7 +96,12 @@
 </div>
 
 <script>
-const W = 1080, H = 1080;
+const TILE = 540; // cada cuadrado en la descarga (antes 1080)
+const COLS = 3, ROWS = 6;
+const W = TILE * COLS, H = TILE * ROWS; // hoja 1620 x 3240
+
+// Para las miniaturas en pantalla usamos un tamaño lógico menor, no hace falta 1080
+const PREVIEW_TILE = 360;
 
 function mulberry32(seed) {
   return function() {
@@ -110,7 +113,6 @@ function mulberry32(seed) {
 }
 
 let rng = mulberry32(1);
-const rand = (min, max) => rng() * (max - min) + min;
 const randInt = (min, max) => Math.floor(rng() * (max - min + 1)) + min;
 const pick = arr => arr[randInt(0, arr.length - 1)];
 
@@ -141,13 +143,8 @@ function harmoniousColors(count) {
   return out;
 }
 
-let currentSVG = '';
-let currentSeed = 1;
-
-function generateSingleSVG(seed) {
+function tileContent(seed, prefix, size, grain) {
   const localRng = mulberry32(seed);
-  const lrand = (min, max) => localRng() * (max - min) + min;
-  const lrandInt = (min, max) => Math.floor(localRng() * (max - min + 1)) + min;
 
   const prevRng = rng;
   rng = localRng;
@@ -155,23 +152,23 @@ function generateSingleSVG(seed) {
   const colorCount = rng() < 0.5 ? 3 : 4;
   const colors = harmoniousColors(colorCount);
   const baseColor = colors[randInt(0, colors.length - 1)];
+  const lrand = (min, max) => localRng() * (max - min) + min;
 
   rng = prevRng;
 
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+  let defs = '';
+  let body = `<rect width="${size}" height="${size}" fill="${baseColor.css}"/>`;
 
-  const grainId = `grain${seed}`;
-  svg += `<defs>
-    <filter id="${grainId}" x="0%" y="0%" width="100%" height="100%">
+  if (grain) {
+    const grainId = `${prefix}grain`;
+    defs += `<filter id="${grainId}" x="0%" y="0%" width="100%" height="100%">
       <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" result="noise"/>
       <feColorMatrix type="saturate" values="0" in="noise" result="gray"/>
       <feComponentTransfer in="gray" result="soft">
         <feFuncA type="linear" slope="0.18" intercept="0"/>
       </feComponentTransfer>
-    </filter>
-  </defs>`;
-
-  svg += `<rect width="${W}" height="${H}" fill="${baseColor.css}"/>`;
+    </filter>`;
+  }
 
   const focusCount = colors.length;
   const zones = [
@@ -184,63 +181,91 @@ function generateSingleSVG(seed) {
   for (let i = 0; i < focusCount; i++) {
     const c = colors[i];
     const [zx, zy] = shuffledZones[i % shuffledZones.length];
-    const cx = (zx + lrand(-0.3, 0.3)) * W;
-    const cy = (zy + lrand(-0.3, 0.3)) * H;
-    const r = lrand(0.9, 1.45) * Math.max(W, H);
-    const id = `foco${seed}_${i}`;
+    const cx = (zx + lrand(-0.3, 0.3)) * size;
+    const cy = (zy + lrand(-0.3, 0.3)) * size;
+    const r = lrand(0.9, 1.45) * size;
+    const id = `${prefix}foco${i}`;
 
-    svg += `<defs><radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
+    defs += `<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="${c.css}" stop-opacity="${lrand(0.85, 1)}"/>
       <stop offset="55%" stop-color="${c.css}" stop-opacity="${lrand(0.45, 0.7)}"/>
       <stop offset="100%" stop-color="${c.css}" stop-opacity="0"/>
-    </radialGradient></defs>`;
+    </radialGradient>`;
 
-    svg += `<rect width="${W}" height="${H}" fill="url(#${id})"/>`;
+    body += `<rect width="${size}" height="${size}" fill="url(#${id})"/>`;
   }
 
-  svg += `<rect width="${W}" height="${H}" filter="url(#${grainId})" opacity="0.35"/>`;
-  svg += `</svg>`;
-  return svg;
+  if (grain) {
+    const grainId = `${prefix}grain`;
+    body += `<rect width="${size}" height="${size}" filter="url(#${grainId})" opacity="0.35"/>`;
+  }
+
+  return { defs, body };
+}
+
+function singleTileSVG(seed) {
+  const { defs, body } = tileContent(seed, `s${seed}_`, PREVIEW_TILE, true);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${PREVIEW_TILE}" height="${PREVIEW_TILE}" viewBox="0 0 ${PREVIEW_TILE} ${PREVIEW_TILE}" preserveAspectRatio="xMidYMid meet">
+    <defs>${defs}</defs>${body}
+  </svg>`;
+}
+
+let fullSVG = '';
+
+function buildGallerySVG(baseSeed) {
+  let defs = '';
+  let body = '';
+
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const i = row * COLS + col;
+      const tileSeed = (baseSeed * 31 + i * 9973 + 7) % 1000000;
+      const prefix = `t${i}_`;
+      const t = tileContent(tileSeed, prefix, TILE, false);
+      defs += t.defs;
+      const x = col * TILE;
+      const y = row * TILE;
+      body += `<g transform="translate(${x}, ${y})">${t.body}</g>`;
+    }
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+    <defs>${defs}</defs>${body}
+  </svg>`;
 }
 
 function generateGallery(baseSeed) {
-  currentSeed = baseSeed;
-  const cols = 3, rows = 6;
   const gallery = document.getElementById('gallery');
   gallery.innerHTML = '';
 
-  for (let i = 0; i < cols * rows; i++) {
+  for (let i = 0; i < COLS * ROWS; i++) {
     const tileSeed = (baseSeed * 31 + i * 9973 + 7) % 1000000;
     const tile = document.createElement('div');
     tile.className = 'tile';
-    tile.innerHTML = generateSingleSVG(tileSeed);
-    tile.onclick = () => {
-      document.getElementById('seedInput').value = tileSeed;
-      currentSeed = tileSeed;
-      currentSVG = generateSingleSVG(tileSeed);
-    };
+    tile.innerHTML = singleTileSVG(tileSeed);
     gallery.appendChild(tile);
   }
 
-  const firstSeed = (baseSeed * 31 + 7) % 1000000;
-  currentSVG = generateSingleSVG(firstSeed);
+  fullSVG = buildGallerySVG(baseSeed);
 }
 
 function downloadPNG() {
-  if (!currentSVG) return;
-  const svgBlob = new Blob([currentSVG], { type: 'image/svg+xml;charset=utf-8' });
+  if (!fullSVG) return;
+  const baseSeed = parseInt(document.getElementById('seedInput').value, 10) || 1;
+  const svgBlob = new Blob([fullSVG], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(svgBlob);
   const img = new Image();
   img.onload = () => {
     const canvas = document.createElement('canvas');
-    canvas.width = W; canvas.height = H;
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(img, 0, 0);
     URL.revokeObjectURL(url);
     canvas.toBlob(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `wallpaper-${currentSeed}.png`;
+      a.download = `galeria-${baseSeed}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
